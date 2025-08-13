@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>N‑Way Split To‑Do — v4</title>
+  <style>
+    :root{
+      --bg:#0f1216;         /* page */
+      --panel:#141922;      /* cards */
+      --panel-2:#0f141b;    /* sidebar */
+      --muted:#7b8599;      /* secondary text */
+      --text:#e9edf5;       /* primary text */
+      --brand:#7aa2ff;      /* accent */
+      --brand-2:#92e6a7;    /* success */
+      --danger:#ff6b6b;     /* danger */
+      --warn:#ffd166;       /* warn */
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --radius:16px;
+      --radius-sm:10px;
+      --radius-lg:24px;
+      --ring:0 0 0 2px rgba(122,162,255,.45);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:radial-gradient(1200px 800px at 20% -10%, #1a2030 0%, #0f1216 60%), var(--bg);
+      color:var(--text); font:14px/1.4 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial,Apple Color Emoji,Segoe UI Emoji;
+      letter-spacing:.2px;
+    }
+    a,button,input,select,textarea{font:inherit; color:inherit}
+    .app{display:grid; grid-template-columns: 300px 1fr; height:100vh;}
+    .sidebar{background:linear-gradient(180deg,#111623,#0f141b); border-right:1px solid rgba(255,255,255,.06); padding:16px; overflow:auto}
+    .main{display:grid; grid-template-rows:auto auto 1fr; gap:14px; padding:18px; overflow:hidden}
+
+    /* Header */
+    .topbar{display:flex; align-items:center; gap:12px}
+    .logo{display:flex; align-items:center; gap:8px; font-weight:700}
+    .logo .dot{width:10px; height:10px; border-radius:50%; background:conic-gradient(from 0deg, var(--brand), var(--brand-2)); box-shadow:0 0 0 4px rgba(122,162,255,.15)}
+
+    .sidebar .lists-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+    .sidebar .lists{display:flex; flex-direction:column; gap:8px}
+    .list-item{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:12px; background:transparent; border:1px solid rgba(255,255,255,.06); cursor:pointer; transition:.2s ease; box-shadow:none}
+    .list-item[aria-selected="true"], .list-item:hover{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); box-shadow:var(--shadow)}
+    .list-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    .list-actions{display:flex; gap:6px}
+    .icon-btn{display:inline-grid; place-items:center; width:28px; height:28px; border-radius:8px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.02); cursor:pointer}
+    .icon-btn:hover{border-color:rgba(255,255,255,.16)}
+
+    /* Main header */
+    .header{display:flex; align-items:center; justify-content:space-between; gap:16px}
+    .title-row{display:flex; align-items:center; gap:10px}
+    .list-title{font-size:20px; font-weight:700; padding:8px 10px; border-radius:10px; border:1px solid transparent}
+    .list-title[contenteditable="true"]{border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.02); outline:none}
+
+    .controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+    .field{display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:12px}
+    .field:focus-within{box-shadow:var(--ring)}
+    .search{min-width:260px}
+    .search input{background:transparent; border:none; outline:none; width:200px}
+
+    /* Progress ring */
+    .progress-card{display:flex; align-items:center; gap:14px; padding:10px 12px; border:1px solid rgba(255,255,255,.08); background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border-radius:14px}
+    .ring{width:64px; height:64px}
+    .ring text{font-size:12px; fill:var(--text); font-weight:700}
+
+    /* Tasks */
+    .tasks{overflow:auto; padding-bottom:30vh}
+    .task{display:grid; grid-template-columns: 28px 1fr auto; gap:10px; align-items:center; padding:12px 14px; margin-bottom:10px; border-radius:14px; background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); transition:.2s ease; box-shadow:none}
+    .task:focus{outline:none; box-shadow:var(--ring)}
+    .task.done{opacity:.6}
+    .task-title{font-weight:600}
+    .task .muted{color:var(--muted); font-size:12px}
+    .task .badge{padding:4px 8px; border-radius:999px; font-weight:700; background:rgba(146,230,167,.12); border:1px solid rgba(146,230,167,.4)}
+    .task-actions{display:flex; gap:6px}
+    .task button{border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.02); padding:8px; border-radius:10px; cursor:pointer}
+    .task button:hover{border-color:rgba(255,255,255,.2)}
+    .checkbox{appearance:none; width:20px; height:20px; border-radius:6px; border:1px solid rgba(255,255,255,.2); display:grid; place-items:center; cursor:pointer; background:rgba(255,255,255,.02)}
+    .checkbox:checked{background:conic-gradient(var(--brand), var(--brand-2)); border-color:transparent}
+
+    .empty{opacity:.7; text-align:center; padding:40px; border:1px dashed rgba(255,255,255,.12); border-radius:12px; background:rgba(255,255,255,.02)}
+
+    /* Modal */
+    .overlay{position:fixed; inset:0; display:none; align-items:center; justify-content:center; backdrop-filter:blur(6px); background:rgba(10,14,20,.35); z-index:100}
+    .overlay.open{display:flex; animation:fadeIn .2s ease}
+    .modal{width:min(760px, 92vw); background:linear-gradient(180deg, #1a2130, #121826); border:1px solid rgba(255,255,255,.08); border-radius:20px; box-shadow:0 30px 120px rgba(0,0,0,.6); padding:14px; transform-origin:50% 40%; animation:springIn .5s cubic-bezier(.2,.9,.1,1.2)}
+    .modal header{display:flex; align-items:center; justify-content:space-between; padding:6px 8px 12px}
+    .modal h2{margin:0; font-size:18px}
+    .modal .body{display:grid; gap:14px; padding:8px}
+    .modal .footer{display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:10px 8px 4px}
+    .modal .close-btn{border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.02); border-radius:10px; padding:8px; cursor:pointer}
+
+    /* Make all modal inputs readable in dark UI */
+    .modal input, .modal textarea, .modal select{
+      color:var(--text);
+      background:rgba(255,255,255,.04);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:10px;
+      padding:10px;
+    }
+    .modal input::placeholder, .modal textarea::placeholder{ color:rgba(233,237,245,.65) }
+
+    .child-rows{display:grid; gap:10px}
+    .child-row{display:grid; grid-template-columns: 1fr 140px; gap:10px; align-items:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px; opacity:0; transform:translateY(6px); animation:rowIn .4s ease forwards}
+    .child-row input[type="number"], .child-row input[type="text"]{width:100%}
+
+    .bar{height:10px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden; border:1px solid rgba(255,255,255,.14)}
+    .bar .seg{height:100%}
+
+    .row{display:flex; align-items:center; gap:10px}
+    .chip{padding:6px 10px; border-radius:999px; background:rgba(122,162,255,.12); border:1px solid rgba(122,162,255,.35); font-weight:700}
+    .warn{color:var(--warn)}
+    .danger{color:var(--danger)}
+    .btn{border:1px solid rgba(255,255,255,.12); background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); padding:10px 14px; border-radius:12px; cursor:pointer}
+    .btn.primary{border-color:rgba(122,162,255,.45); background:linear-gradient(180deg, rgba(122,162,255,.25), rgba(122,162,255,.1)); box-shadow:0 10px 40px rgba(122,162,255,.2)}
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+
+    .kbd{border:1px solid rgba(255,255,255,.22); padding:2px 6px; border-radius:8px; background:rgba(255,255,255,.06); font-weight:700; font-size:12px}
+
+    /* Animations */
+    @keyframes fadeIn{from{opacity:0} to{opacity:1}}
+    @keyframes springIn{0%{opacity:0; transform:scale(.8)} 60%{opacity:1; transform:scale(1.03)} 100%{transform:scale(1)}}
+    @keyframes rowIn{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:translateY(0)}}
+
+    /* Responsive */
+    @media (max-width: 840px){
+      .app{grid-template-columns: 1fr}
+      .sidebar{position:fixed; z-index:50; inset:0 40% 0 0; transform:translateX(-100%); transition:.25s ease}
+      .sidebar.open{transform:none}
+      .sidebar-toggle{display:inline-flex}
+    }
+    @media (min-width: 841px){.sidebar-toggle{display:none}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Lists sidebar">
+      <div class="lists-header">
+        <div class="logo" aria-label="App logo">
+          <span class="dot" aria-hidden="true"></span>
+        <span>N‑Way Split To‑Do</span>
+        </div>
+        <button class="icon-btn" id="newListBtn" type="button" aria-label="Create list" title="New list (L)">➕</button>
+      </div>
+      <nav class="lists" id="lists" role="listbox" aria-label="Lists"></nav>
+      <div style="margin-top:12px; color:var(--muted); font-size:12px">
+        Tip: Select a task and press <span class="kbd">S</span> to split. Undo with <span class="kbd">Ctrl</span>+<span class="kbd">Z</span>.
+      </div>
+    </aside>
+
+    <main class="main" role="main">
+      <div class="topbar">
+        <button class="icon-btn sidebar-toggle" id="openSidebar" aria-label="Open sidebar">☰</button>
+        <div class="title-row">
+          <div id="listTitle" class="list-title" role="textbox" aria-label="List title" tabindex="0"></div>
+          <span class="chip" id="taskCountChip">0 tasks</span>
+        </div>
+      </div>
+
+      <div class="header">
+        <div class="progress-card" aria-live="polite">
+          <svg class="ring" viewBox="0 0 36 36" aria-hidden="true">
+            <defs>
+              <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--brand)"/>
+                <stop offset="100%" stop-color="var(--brand-2)"/>
+              </linearGradient>
+            </defs>
+            <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="3"/>
+            <circle id="ringBar" cx="18" cy="18" r="16" fill="none" stroke="url(#grad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0,100" transform="rotate(-90 18 18)"/>
+            <text x="18" y="21" text-anchor="middle" id="ringText">0%</text>
+          </svg>
+          <div>
+            <div style="font-weight:700">Progress</div>
+            <div id="progressDesc" class="muted">0% complete by difficulty</div>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="field search" aria-label="Search tasks">
+            🔎 <input id="searchInput" type="search" placeholder="Search (/)" aria-label="Search" />
+          </div>
+          <button class="btn" id="undoBtn" aria-label="Undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+          <button class="btn" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Y)">↷ Redo</button>
+        </div>
+      </div>
+
+      <section class="tasks" id="tasks" role="list" aria-label="Tasks"></section>
+    </main>
+  </div>
+
+  <!-- Split Modal -->
+  <div class="overlay" id="splitOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="splitTitle" aria-describedby="splitDesc">
+      <header>
+        <h2 id="splitTitle">Split task</h2>
+        <button class="close-btn" id="closeSplit" aria-label="Close split modal">✕</button>
+      </header>
+      <div class="body">
+        <div id="splitDesc" class="muted">Divide the task into N children whose percentages sum to the parent's difficulty.</div>
+        <div class="row">
+          <div class="chip" id="parentInfo">Parent: —</div>
+          <div class="chip">Total: <span id="parentPct">100%</span></div>
+          <div class="chip">Children: <input id="childCount" type="range" min="2" max="6" step="1" value="2" aria-label="Number of children" style="vertical-align:middle"> <span id="childCountVal">2</span></div>
+        </div>
+        <div class="bar" aria-hidden="true" id="segBar" title="Split visualization"></div>
+        <div class="row" style="justify-content:space-between">
+          <div class="muted">Sum: <strong id="sumPct">0%</strong> · Remaining: <strong id="remainPct">0%</strong></div>
+          <div class="row">
+            <button class="btn" id="distributeBtn" aria-label="Distribute equally">Distribute equally</button>
+          </div>
+        </div>
+        <div class="child-rows" id="childRows" aria-live="polite"></div>
+      </div>
+      <div class="footer">
+        <button class="btn" id="cancelSplit">Cancel (Esc)</button>
+        <button class="btn primary" id="confirmSplit" disabled>Confirm split</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal (title only) -->
+  <div class="overlay" id="editOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+      <header>
+        <h2 id="editTitle">Edit task title</h2>
+        <button class="close-btn" id="closeEdit" aria-label="Close edit modal">✕</button>
+      </header>
+      <div class="body">
+        <label style="display:block">
+          <div class="muted">Title</div>
+          <input id="editTitleInput" type="text" placeholder="Task title" />
+        </label>
+        <div class="muted">Difficulty % can only be changed via <strong>Split</strong> or the <strong>+1%</strong> button.</div>
+      </div>
+      <div class="footer">
+        <button class="btn" id="cancelEdit">Cancel</button>
+        <button class="btn primary" id="saveEdit">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  ;(()=>{
+    /*** Utilities ***/
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2))
+    const nowISO = () => new Date().toISOString();
+    const round2 = (n)=> Math.round((Number(n)||0)*100)/100;
+    const fmtPct = (n)=>{ const s = round2(n).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1'); return s };
+
+    const storageKey = 'nway_todo_v4';
+
+    /*** State ***/
+    const state = {
+      lists: [],
+      tasks: [],
+      selectedListId: null,
+      filter: { query:'' },
+      history: {undo: [], redo: []},
+    };
+
+    /*** Persistence ***/
+    function save(){ localStorage.setItem(storageKey, JSON.stringify({lists:state.lists, tasks:state.tasks, selectedListId: state.selectedListId})) }
+    function load(){
+      const raw = localStorage.getItem(storageKey);
+      if(raw){
+        try{ const d = JSON.parse(raw); state.lists = d.lists||[]; state.tasks = d.tasks||[]; state.selectedListId = d.selectedListId || (state.lists[0]?.id??null) }catch{}
+      }
+      if(state.lists.length===0){
+        const list = createList('My First List');
+        selectList(list.id);
+      }
+      normalizeSortOrders();
+    }
+
+    /*** Data helpers ***/
+    function createList(name){
+      const l = { id: uid(), name: name||'New List', createdAt: nowISO(), sortOrder: (state.lists.at(-1)?.sortOrder??0)+1 };
+      state.lists.push(l);
+      // default task (first position)
+      const t = { id: uid(), listId: l.id, title: name||'New List', status:'open', notes:'', dueDate:null, difficultyPercent:100, createdAt: nowISO(), sortOrder:1 };
+      state.tasks.push(t);
+      save();
+      render();
+      return l;
+    }
+    function deleteList(id){
+      state.tasks = state.tasks.filter(t=>t.listId!==id);
+      state.lists = state.lists.filter(l=>l.id!==id);
+      if(state.selectedListId===id){ state.selectedListId = state.lists[0]?.id||null; }
+      save(); render();
+    }
+    function selectList(id){ state.selectedListId = id; save(); render(); }
+
+    function getTasksForList(id){ return state.tasks.filter(t=>t.listId===id) }
+
+    function tasksOrdered(listId){
+      return getTasksForList(listId).slice().sort((a,b)=>{
+        const ao = typeof a.sortOrder==='number'?a.sortOrder:Infinity;
+        const bo = typeof b.sortOrder==='number'?b.sortOrder:Infinity;
+        if(ao!==bo) return ao-bo;
+        return (a.createdAt||'').localeCompare(b.createdAt||'');
+      });
+    }
+    function setOrderedTasks(listId, ordered){
+      ordered.forEach((t,i)=> t.sortOrder = i+1);
+      const others = state.tasks.filter(t=>t.listId!==listId);
+      state.tasks = others.concat(ordered);
+    }
+    function normalizeSortOrders(){
+      state.lists.forEach(l=>{
+        const arr = getTasksForList(l.id).slice();
+        if(arr.length===0) return;
+        arr.sort((a,b)=>{
+          const has = (x)=> typeof x.sortOrder==='number';
+          if(has(a) && has(b)) return a.sortOrder-b.sortOrder;
+          if(has(a)) return -1; if(has(b)) return 1;
+          return (a.createdAt||'').localeCompare(b.createdAt||'');
+        });
+        setOrderedTasks(l.id, arr);
+      })
+    }
+
+    function toggleTaskStatus(id){ const t = state.tasks.find(t=>t.id===id); if(!t) return; t.status = (t.status==='open'?'done':'open'); save(); render(); }
+
+    function deleteTask(id){
+      const target = state.tasks.find(x=>x.id===id); if(!target) return;
+      const listId = target.listId; let arr = tasksOrdered(listId);
+      const idx = arr.findIndex(x=>x.id===id); if(idx===-1) return;
+
+      const totalBefore = arr.reduce((s,x)=> s + (Number(x.difficultyPercent)||0), 0);
+      const beforeMap = new Map(arr.map(x=>[x.id, Number(x.difficultyPercent)||0]));
+
+      const others = arr.filter(x=>x.id!==id);
+      if(others.length>0){
+        const share = (Number(target.difficultyPercent)||0) / others.length;
+        others.forEach(o=>{ o.difficultyPercent = round2((Number(o.difficultyPercent)||0) + share); });
+        // Adjust the last one to fix rounding drift so the list total stays the same
+        let sumAfterOthers = others.reduce((s,x)=> s + (Number(x.difficultyPercent)||0), 0);
+        const drift = round2(totalBefore - sumAfterOthers); // we want totals equal to pre-delete
+        others[others.length-1].difficultyPercent = round2((Number(others[others.length-1].difficultyPercent)||0) + drift);
+      }
+
+      // Remove the target and persist order
+      const arrAfter = arr.filter(x=>x.id!==id);
+      setOrderedTasks(listId, arrAfter);
+
+      save(); render();
+
+      // History for undo/redo of delete-redistribute
+      const afterMap = new Map(arrAfter.map(x=>[x.id, Number(x.difficultyPercent)||0]));
+      const changes = [];
+      afterMap.forEach((after, tid)=>{
+        const before = beforeMap.get(tid);
+        if(Math.abs(after-before)>1e-9) changes.push({id:tid, before: round2(before), after: round2(after)});
+      })
+      pushHistory({ type:'delete', listId, index: idx, original: {...target}, changes });
+    }
+
+    function updateTask(id, patch){ const t = state.tasks.find(t=>t.id===id); if(!t) return; Object.assign(t, patch); save(); render(); }
+
+    /*** Undo/Redo (splits + nudges + delete redistribute) ***/
+    function pushHistory(action){ state.history.undo.push(action); state.history.redo = []; updateUndoUi(); }
+    function updateUndoUi(){ $('#undoBtn').disabled = state.history.undo.length===0; $('#redoBtn').disabled = state.history.redo.length===0; }
+    function undo(){
+      const a = state.history.undo.pop(); if(!a) return;
+      if(a.type==='split'){
+        const listId = a.listId; let arr = tasksOrdered(listId).filter(x=>!a.children.some(c=>c.id===x.id));
+        arr.splice(a.index, 0, a.original);
+        setOrderedTasks(listId, arr);
+      } else if(a.type==='nudge'){
+        const map = new Map(a.changes.map(c=>[c.id, c.before]));
+        state.tasks.forEach(t=>{ if(map.has(t.id)) t.difficultyPercent = map.get(t.id) });
+      } else if(a.type==='delete'){
+        const listId = a.listId; let arr = tasksOrdered(listId);
+        // revert difficulty changes
+        const map = new Map(a.changes.map(c=>[c.id, c.before]));
+        arr.forEach(t=>{ if(map.has(t.id)) t.difficultyPercent = map.get(t.id); });
+        // reinsert original at its index
+        arr.splice(Math.min(a.index, arr.length), 0, a.original);
+        setOrderedTasks(listId, arr);
+      }
+      state.history.redo.push(a); save(); render(); updateUndoUi();
+    }
+    function redo(){
+      const a = state.history.redo.pop(); if(!a) return;
+      if(a.type==='split'){
+        const listId = a.listId; let arr = tasksOrdered(listId);
+        const idx = arr.findIndex(x=>x.id===a.original.id);
+        if(idx!==-1){ arr.splice(idx, 1, ...a.children); setOrderedTasks(listId, arr); }
+      } else if(a.type==='nudge'){
+        const map = new Map(a.changes.map(c=>[c.id, c.after]));
+        state.tasks.forEach(t=>{ if(map.has(t.id)) t.difficultyPercent = map.get(t.id) });
+      } else if(a.type==='delete'){
+        const listId = a.listId; let arr = tasksOrdered(listId);
+        // apply difficulty changes
+        const map = new Map(a.changes.map(c=>[c.id, c.after]));
+        arr.forEach(t=>{ if(map.has(t.id)) t.difficultyPercent = map.get(t.id); });
+        // remove the original
+        const idx = arr.findIndex(x=>x.id===a.original.id);
+        if(idx!==-1){ arr.splice(idx,1); }
+        setOrderedTasks(listId, arr);
+      }
+      state.history.undo.push(a); save(); render(); updateUndoUi();
+    }
+
+    /*** Rendering ***/
+    function render(){
+      renderLists();
+      renderMain();
+      updateUndoUi();
+    }
+
+    function renderLists(){
+      const wrap = $('#lists'); wrap.innerHTML='';
+      state.lists.sort((a,b)=>a.sortOrder-b.sortOrder).forEach(l=>{
+        // Use DIV (not nested buttons) for correctness
+        const item = document.createElement('div');
+        item.className='list-item'; item.setAttribute('role','option'); item.setAttribute('tabindex','0');
+        item.setAttribute('aria-selected', state.selectedListId===l.id);
+        item.innerHTML = `<div class="list-name" title="${escapeHtml(l.name)}">${escapeHtml(l.name)}</div>
+                          <div class="list-actions">
+                            <button class="icon-btn" type="button" aria-label="Rename list" data-act="rename">✎</button>
+                            <button class="icon-btn" type="button" aria-label="Delete list" data-act="delete">🗑</button>
+                          </div>`;
+        // Select list when clicking item (but not when clicking action buttons)
+        item.addEventListener('click', (e)=>{ if(e.target.closest('[data-act]')) return; selectList(l.id) });
+        item.addEventListener('keydown', (e)=>{ if((e.key==='Enter') || (e.key===' ')){ e.preventDefault(); selectList(l.id); }});
+        // Actions
+        item.querySelector('[data-act="delete"]').addEventListener('click', (e)=>{ e.stopPropagation(); if(confirm('Delete this list?')) deleteList(l.id) });
+        item.querySelector('[data-act="rename"]').addEventListener('click', (e)=>{ e.stopPropagation(); const name = prompt('Rename list', l.name); if(name && name.trim()){ l.name = name.trim(); save(); render(); }
+        });
+        wrap.appendChild(item);
+      })
+    }
+
+    function renderMain(){
+      const list = state.lists.find(l=>l.id===state.selectedListId) || state.lists[0];
+      if(!list){ return }
+      $('#listTitle').textContent = list.name; $('#listTitle').dataset.id = list.id;
+
+      // Base order is hierarchical split order (sortOrder)
+      let tasks = tasksOrdered(list.id);
+      const q = state.filter.query.toLowerCase().trim();
+      if(q) tasks = tasks.filter(t => t.title.toLowerCase().includes(q) || (t.notes||'').toLowerCase().includes(q));
+
+      // counts & progress
+      $('#taskCountChip').textContent = `${getTasksForList(list.id).length} tasks`;
+      const {pctText, dash} = progressForList(list.id);
+      $('#ringBar').setAttribute('stroke-dasharray', dash);
+      $('#ringText').textContent = pctText;
+      $('#progressDesc').textContent = `${pctText} complete by difficulty`;
+
+      const wrap = $('#tasks'); wrap.innerHTML='';
+      if(tasks.length===0){ wrap.innerHTML = `<div class="empty">No tasks here yet. Select a task and split it into parts to create more. You cannot manually add tasks.</div>`; return; }
+
+      const frag = document.createDocumentFragment();
+      tasks.forEach((t)=>{
+        const row = document.createElement('div'); row.className = 'task' + (t.status==='done'?' done':''); row.tabIndex=0; row.dataset.id=t.id; row.setAttribute('role','listitem');
+        row.innerHTML = `
+          <input type="checkbox" class="checkbox" ${t.status==='done'?'checked':''} aria-label="Mark task done">
+          <div>
+            <div class="task-title">${escapeHtml(t.title)}</div>
+            <div class="muted">${t.dueDate?('Due '+t.dueDate+' · '):''}${t.notes?escapeHtml(t.notes):''}</div>
+          </div>
+          <div class="task-actions">
+            <span class="badge" title="Difficulty percent">${fmtPct(t.difficultyPercent)}%</span>
+            <button aria-label="Increase this task by 1% (evenly from others)" data-act="nudge">➕ 1%</button>
+            <button aria-label="Split task" data-act="split">🍰 Split</button>
+            <button aria-label="Edit task" data-act="edit">✎ Edit</button>
+            <button aria-label="Delete task" data-act="delete">🗑</button>
+          </div>`;
+        row.querySelector('.checkbox').addEventListener('change', ()=> toggleTaskStatus(t.id));
+        row.querySelector('[data-act="delete"]').addEventListener('click', ()=> deleteTask(t.id));
+        row.querySelector('[data-act="edit"]').addEventListener('click', ()=> openEdit(t.id));
+        row.querySelector('[data-act="split"]').addEventListener('click', ()=> openSplit(t.id));
+        row.querySelector('[data-act="nudge"]').addEventListener('click', ()=> adjustOnePercent(t.id));
+        row.addEventListener('keydown', (e)=>{
+          if(e.key==='Enter'){ toggleTaskStatus(t.id); e.preventDefault(); }
+          if(e.key.toLowerCase()==='s'){ openSplit(t.id); e.preventDefault(); }
+          if(e.key==='+'){ adjustOnePercent(t.id); e.preventDefault(); }
+          if(e.key==='Delete'){ deleteTask(t.id); }
+        })
+        frag.appendChild(row);
+      })
+      wrap.appendChild(frag);
+    }
+
+    function progressForList(listId){
+      const tasks = getTasksForList(listId);
+      const total = tasks.reduce((a,t)=>a + (Number(t.difficultyPercent)||0), 0) || 0;
+      const done = tasks.filter(t=>t.status==='done').reduce((a,t)=>a + (Number(t.difficultyPercent)||0), 0);
+      const pct = total? Math.round((done/total)*100) : 0;
+      const circ = 2*Math.PI*16; // r=16
+      const filled = (pct/100)*circ;
+      return { pct, pctText: pct+"%", dash: `${filled} ${circ-filled}` };
+    }
+
+    /*** +1% evenly from others ***/
+    function adjustOnePercent(taskId){
+      const target = state.tasks.find(x=>x.id===taskId); if(!target) return;
+      const listId = target.listId; let arr = tasksOrdered(listId);
+      if(arr.length<=1){ alert('Need at least two tasks to adjust.'); return }
+
+      const donors = arr.filter(x=>x.id!==taskId);
+      let available = donors.reduce((s,d)=> s + Math.max(0, Number(d.difficultyPercent)||0), 0);
+      if(available<=0){ return }
+
+      const deltaWanted = 1;
+      const toTake = Math.min(deltaWanted, available);
+
+      const beforeMap = new Map(arr.map(x=>[x.id, Number(x.difficultyPercent)||0]));
+
+      let remaining = toTake;
+      let active = donors.filter(d=> (Number(d.difficultyPercent)||0) > 0);
+      while(remaining > 1e-9 && active.length>0){
+        const share = remaining / active.length;
+        let takenThisRound = 0;
+        active.forEach(d=>{
+          const cur = Number(d.difficultyPercent)||0;
+          const take = Math.min(share, cur);
+          d.difficultyPercent = round2(cur - take);
+          takenThisRound += take;
+        });
+        remaining = Math.max(0, remaining - takenThisRound);
+        active = active.filter(d=> (Number(d.difficultyPercent)||0) > 1e-9);
+      }
+      target.difficultyPercent = round2( (Number(target.difficultyPercent)||0) + (toTake - remaining) );
+
+      arr.forEach(x=>{ if(Math.abs(x.difficultyPercent)<1e-9) x.difficultyPercent = 0; })
+
+      setOrderedTasks(listId, arr);
+      save(); render();
+
+      const afterMap = new Map(arr.map(x=>[x.id, Number(x.difficultyPercent)||0]));
+      const changes = [];
+      afterMap.forEach((after,id)=>{
+        const before = beforeMap.get(id);
+        if(Math.abs(after-before)>1e-9) changes.push({id, before: round2(before), after: round2(after)});
+      })
+      if(changes.length){ pushHistory({type:'nudge', listId, changes}); }
+    }
+
+    /*** Split Modal ***/
+    let trapCleanup = null;
+    const split = { parent:null, children:[], colors:[] }
+
+    function openSplit(taskId){
+      const t = state.tasks.find(x=>x.id===taskId); if(!t) return;
+      split.parent = t;
+      $('#splitOverlay').classList.add('open');
+      $('#splitOverlay').setAttribute('aria-hidden','false');
+      $('#parentInfo').textContent = `Parent: ${t.title}`;
+      $('#parentPct').textContent = `${fmtPct(t.difficultyPercent)}%`;
+      $('#childCount').value = Math.min(6, Math.max(2, 2));
+      $('#childCountVal').textContent = $('#childCount').value;
+      split.colors = genColors(parseInt($('#childCount').value));
+      buildChildRows();
+      updateSplitUi();
+      trapCleanup = focusTrap($('#splitOverlay'));
+    }
+    function closeSplit(){
+      $('#splitOverlay').classList.remove('open');
+      $('#splitOverlay').setAttribute('aria-hidden','true');
+      if(trapCleanup) trapCleanup();
+      split.parent=null; split.children=[];
+    }
+
+    function buildChildRows(){
+      const n = parseInt($('#childCount').value);
+      const container = $('#childRows'); container.innerHTML='';
+      const total = Number(split.parent.difficultyPercent)||0;
+      const base = round2(total/n);
+      split.children = Array.from({length:n}, (_,i)=>({
+        title: `${split.parent.title} — Part ${i+1}`,
+        pct: base
+      }));
+      let sum = split.children.reduce((a,c)=>a+c.pct,0);
+      split.children[n-1].pct = round2(split.children[n-1].pct + (total - sum));
+
+      split.children.forEach((c,i)=>{
+        const row = document.createElement('div'); row.className='child-row'; row.style.animationDelay = (i*60)+'ms';
+        row.innerHTML = `
+          <input type="text" value="${escapeAttr(c.title)}" aria-label="Child ${i+1} title"/>
+          <input type="number" min="0" step="0.1" value="${c.pct}" aria-label="Child ${i+1} percentage">
+        `;
+        const [titleEl, pctEl] = row.querySelectorAll('input');
+        titleEl.addEventListener('input', ()=>{ c.title = titleEl.value })
+        pctEl.addEventListener('input', ()=>{ c.pct = Number(pctEl.value)||0; updateSplitUi(); })
+        container.appendChild(row);
+      })
+      updateSegBar();
+    }
+
+    function updateSegBar(){
+      const bar = $('#segBar'); bar.innerHTML='';
+      const total = Number(split.parent.difficultyPercent)||0;
+      split.children.forEach((c,i)=>{
+        const seg = document.createElement('div'); seg.className='seg';
+        const w = total? Math.max(0, Math.min(100, (c.pct/total)*100)) : 0;
+        seg.style.width = w+'%'; seg.style.background = `hsl(${split.colors[i]}, 70%, 60%)`;
+        seg.title = `${fmtPct(c.pct)}%`;
+        bar.appendChild(seg);
+      })
+    }
+
+    function updateSplitUi(){
+      const total = Number(split.parent.difficultyPercent)||0;
+      const sum = split.children.reduce((a,c)=>a + (Number(c.pct)||0), 0);
+      $('#sumPct').textContent = fmtPct(sum) + '%';
+      $('#remainPct').textContent = fmtPct(total-sum) + '%';
+      const valid = Math.abs(sum-total) < 0.01 && split.children.every(c=> c.pct>=0 && c.pct<=total && c.title.trim().length>0 );
+      $('#confirmSplit').disabled = !valid;
+      updateSegBar();
+    }
+
+    function confirmSplit(){
+      const p = split.parent; const listId = p.listId; const total = Number(p.difficultyPercent)||0;
+      let kids = split.children.map(c=> ({ id: uid(), listId, title: c.title.trim(), notes:'', status:'open', dueDate:null, difficultyPercent: round2(c.pct), createdAt: nowISO() }));
+      let sum = kids.reduce((a,c)=>a+c.difficultyPercent,0);
+      if(Math.abs(sum-total)>=0.01){
+        const diff = round2(total - sum);
+        kids[kids.length-1].difficultyPercent = round2(kids[kids.length-1].difficultyPercent + diff);
+      }
+
+      let ordered = tasksOrdered(listId);
+      const idx = ordered.findIndex(x=>x.id===p.id);
+      if(idx===-1) return;
+      ordered.splice(idx, 1, ...kids);
+      setOrderedTasks(listId, ordered);
+
+      state.tasks = state.tasks.filter(t=>!(t.id===p.id));
+
+      save(); render();
+      pushHistory({ type:'split', listId, original: {...p}, index: idx, children: kids });
+      popSound(); haptic();
+      closeSplit();
+    }
+
+    // Colors for segments
+    function genColors(n){ return Array.from({length:n}, (_,i)=> Math.round((360/n)*i)) }
+
+    /*** Edit Modal (title only) ***/
+    let editTaskId = null;
+    function openEdit(taskId){
+      const t = state.tasks.find(x=>x.id===taskId); if(!t) return;
+      editTaskId = t.id;
+      $('#editTitleInput').value = t.title;
+      $('#editOverlay').classList.add('open'); $('#editOverlay').setAttribute('aria-hidden','false');
+      trapCleanup = focusTrap($('#editOverlay'));
+    }
+    function closeEdit(){ $('#editOverlay').classList.remove('open'); $('#editOverlay').setAttribute('aria-hidden','true'); if(trapCleanup) trapCleanup(); editTaskId=null; }
+    function saveEdit(){
+      if(!editTaskId) return; const t = state.tasks.find(x=>x.id===editTaskId); if(!t) return;
+      const newTitle = $('#editTitleInput').value.trim(); if(newTitle){ updateTask(editTaskId, { title: newTitle }); }
+      closeEdit();
+    }
+
+    /*** Focus trap for modals ***/
+    function focusTrap(overlay){
+      const focusables = () => overlay.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      const first = () => focusables()[0];
+      const last = () => focusables()[focusables().length-1];
+      function handle(e){
+        if(e.key==='Tab'){
+          const f = focusables(); if(!f.length) return;
+          if(e.shiftKey && document.activeElement===first()){ e.preventDefault(); last().focus(); }
+          else if(!e.shiftKey && document.activeElement===last()){ e.preventDefault(); first().focus(); }
+        }
+        if(e.key==='Escape'){ if(overlay===$('#splitOverlay')) closeSplit(); if(overlay===$('#editOverlay')) closeEdit(); }
+      }
+      overlay.addEventListener('keydown', handle);
+      setTimeout(()=>{ first()?.focus(); }, 50);
+      return ()=> overlay.removeEventListener('keydown', handle);
+    }
+
+    /*** Effects ***/
+    function popSound(){
+      try{
+        const ctx = new (window.AudioContext||window.webkitAudioContext)();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type='sine'; o.frequency.setValueAtTime(700, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(200, ctx.currentTime+0.12);
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.14);
+        o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.15);
+        setTimeout(()=>ctx.close(), 300);
+      }catch{}
+    }
+    function haptic(){ if(navigator.vibrate) navigator.vibrate([10, 30, 20]); }
+
+    /*** Helpers ***/
+    function escapeHtml(s){ return (s+'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) }
+    function escapeAttr(s){ return escapeHtml(s).replace(/"/g,'&quot;') }
+
+    /*** Event wiring ***/
+    $('#newListBtn').addEventListener('click', ()=>{
+      const raw = (typeof prompt==='function') ? prompt('List name (optional)') : '';
+      const name = (raw && raw.trim()) ? raw.trim() : `New List ${state.lists.length+1}`;
+      const l = createList(name); selectList(l.id);
+    })
+    $('#openSidebar').addEventListener('click', ()=> $('#sidebar').classList.add('open'))
+    document.addEventListener('click', (e)=>{ if(e.target.id!=='openSidebar' && !$('#sidebar').contains(e.target)) $('#sidebar').classList.remove('open') })
+
+    // Filters
+    $('#searchInput').addEventListener('input', (e)=>{ state.filter.query = e.target.value; render(); })
+
+    // Undo/Redo
+    $('#undoBtn').addEventListener('click', undo); $('#redoBtn').addEventListener('click', redo);
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='/'){ $('#searchInput').focus(); e.preventDefault(); }
+      if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ undo(); e.preventDefault(); }
+      if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='y'){ redo(); e.preventDefault(); }
+      if(e.key.toLowerCase()==='l'){ $('#newListBtn').click(); }
+    })
+
+    // List title inline edit
+    $('#listTitle').addEventListener('dblclick', ()=>{ $('#listTitle').setAttribute('contenteditable','true'); $('#listTitle').focus() })
+    $('#listTitle').addEventListener('blur', ()=>{
+      if($('#listTitle').getAttribute('contenteditable')!=='true') return;
+      $('#listTitle').setAttribute('contenteditable','false');
+      const id = $('#listTitle').dataset.id; const list = state.lists.find(l=>l.id===id); if(!list) return; const name = $('#listTitle').textContent.trim(); if(name){ list.name=name; save(); render(); }
+    })
+    $('#listTitle').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); e.currentTarget.blur(); } })
+
+    // Split modal wiring
+    $('#closeSplit').addEventListener('click', closeSplit)
+    $('#cancelSplit').addEventListener('click', closeSplit)
+    $('#childCount').addEventListener('input', ()=>{ $('#childCountVal').textContent = $('#childCount').value; split.colors = genColors(parseInt($('#childCount').value)); buildChildRows(); updateSplitUi(); })
+    $('#distributeBtn').addEventListener('click', ()=>{
+      const n = parseInt($('#childCount').value); const total = Number(split.parent.difficultyPercent)||0; const base = round2(total/n);
+      split.children.forEach(c=> c.pct = base);
+      let sum = split.children.reduce((a,c)=>a+c.pct,0);
+      split.children[n-1].pct = round2(split.children[n-1].pct + (total - sum));
+      Array.from($('#childRows').querySelectorAll('input[type="number"]')).forEach((el,i)=> el.value = split.children[i].pct );
+      updateSplitUi();
+    })
+    $('#confirmSplit').addEventListener('click', confirmSplit)
+
+    // Edit modal wiring
+    $('#closeEdit').addEventListener('click', closeEdit)
+    $('#cancelEdit').addEventListener('click', closeEdit)
+    $('#saveEdit').addEventListener('click', saveEdit)
+
+    /*** Init ***/
+    load(); render();
+  })();
+  </script>
+</body>
+</html>
